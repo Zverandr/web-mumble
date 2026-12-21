@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "Если вы ссылаетесь на этот проект, используйте приведённые ниже данные."
-title: "Дивизион 63 · Mumble (web-mumble) — веб-приёмник и транслятор эфира Mumble"
-abstract: "Веб-приложение радиоклуба: слушание канала Mumble «Весь_Эфир» прямо в браузере через клиент mumble-web и мост MumbleBridge (WebSocket → TCP/TLS), трансляция звука в локальную сеть и интернет через страницу /live/, мини-режим для смартфона."
+title: "Дивизион 63 · Mumble (web-mumble) — веб-приёмник и интернет-радио из Mumble"
+abstract: "Веб-приложение радиоклуба: слушание канала Mumble «Весь_Эфир» в браузере через mumble-web, мост MumbleBridge (WebSocket ⇄ TCP/TLS, статика, /publish → /listen, TLS-прокси Icecast и MP3-релея) и серверная часть для Linux: вещатель на pymumble, сторож, автопродление сертификата Let's Encrypt через lego и systemd-юниты. Поток легко встраивается на сайты через iframe /live/, <audio> или WebSocket."
 type: software
 authors:
   - name: "Zverandr"
     alias: "Zverandr"
     website: "https://github.com/Zverandr"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-12-21"
 repository-code: "https://github.com/Zverandr/web-mumble"
 keywords:
@@ -17,5 +17,12 @@ keywords:
   - "web"
   - "websocket"
   - "csharp"
+  - "dotnet"
+  - "python"
+  - "pymumble"
+  - "icecast"
+  - "lets-encrypt"
+  - "lego"
   - "webaudio"
   - "broadcast"
+  - "embed"

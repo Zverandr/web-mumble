@@ -1,18 +1,26 @@
 # Сборки и бинарники моста
 gateway/MumbleBridge*.exe
+gateway/MumbleBridge.dll
 gateway/bin/
 gateway/obj/
+gateway/out/
 gateway/chrome-profile/
 
 # Сертификаты и приватные ключи TLS — никогда не публиковать
 gateway/tls/
+server/tls/
 *.pfx
 *.key
 *.p12
 *.crt
 *.pem
 
-# Журналы и служебные файлы
+# Python-зависимости серверной части (vendor ставится на сервере)
+server/vendor/
+server/__pycache__/
+*.pyc
+
+# Журналы, дампы и служебные файлы
 gateway/bridge.log
 *.log
 Thumbs.db

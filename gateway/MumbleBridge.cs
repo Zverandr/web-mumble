@@ -48,6 +48,8 @@ internal static class MumbleBridge
     private static System.Security.Cryptography.X509Certificates.X509Certificate2 serverCertificate;
     private static string lastTlsError = "";
     private static string selectedChannel = "";
+    private static int relayPort = 64740;
+    private static bool relayEnabled = true;
 
     private static readonly object logLock = new object();
 
@@ -83,12 +85,26 @@ internal static class MumbleBridge
         {
             try
             {
+#if NET
+                /* .NET на Linux не умеет хранилище ключей Windows: грузим PFX
+                   во временное хранилище процесса, иначе SslStream не получит ключ. */
+                System.Security.Cryptography.X509Certificates.X509KeyStorageFlags keyFlags =
+                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.Exportable;
+
+                keyFlags |= OperatingSystem.IsWindows()
+                    ? System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.MachineKeySet |
+                      System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.PersistKeySet
+                    : System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.EphemeralKeySet;
+#else
+                System.Security.Cryptography.X509Certificates.X509KeyStorageFlags keyFlags =
+                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.MachineKeySet |
+                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.PersistKeySet |
+                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.Exportable;
+#endif
                 serverCertificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(
                     tlsPfxPath,
                     tlsPfxPassword,
-                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.MachineKeySet |
-                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.PersistKeySet |
-                    System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.Exportable);
+                    keyFlags);
             }
             catch (Exception error)
             {
@@ -131,6 +147,12 @@ internal static class MumbleBridge
 
         Console.WriteLine("Listening     : http://" + BrowserHost() + ":" + listenPort + AppPath());
         Console.WriteLine("Health        : http://" + BrowserHost() + ":" + listenPort + "/health");
+
+        if (relayEnabled)
+        {
+            Console.WriteLine("Radio MP3     : http://" + BrowserHost() + ":" + listenPort + "/stream.mp3");
+            Console.WriteLine("Radio player  : http://" + BrowserHost() + ":" + listenPort + "/radio/");
+        }
 
         if (lanMode)
         {
@@ -218,6 +240,21 @@ internal static class MumbleBridge
                 case "--allow-remote-publish":
                     allowRemotePublish = true;
                     break;
+                case "--relay-port":
+                    if (int.TryParse(next, out relayPort) && relayPort > 0)
+                    {
+                        relayEnabled = true;
+                    }
+                    else
+                    {
+                        relayPort = 0;
+                        relayEnabled = false;
+                    }
+                    i++;
+                    break;
+                case "--no-relay":
+                    relayEnabled = false;
+                    break;
                 case "--tls-pfx":
                     if (next.Length > 0) tlsPfxPath = Path.GetFullPath(next);
                     i++;
@@ -296,11 +333,13 @@ internal static class MumbleBridge
         Console.WriteLine("  --open                open the app in the default browser");
         Console.WriteLine("  --no-browser          do not open a browser");
         Console.WriteLine("  --max-connections N   simultaneous guests (default 200)");
+        Console.WriteLine("  --relay-port N        local MP3 relay port for /stream.mp3 (default 64740)");
+        Console.WriteLine("  --no-relay            disable the /stream.mp3 proxy");
     }
 
     private static string Version()
     {
-        return "1.5";
+        return "1.7";
     }
 
     private static string[] LanAddresses()
@@ -586,6 +625,33 @@ internal static class MumbleBridge
                     return;
                 }
 
+                if ((method == "GET" || method == "HEAD") && path.StartsWith("/icecast/", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (method == "HEAD")
+                    {
+                        WriteHttp(stream, 200, "OK", "audio/mpeg", new byte[0], true, true);
+                    }
+                    else
+                    {
+                        ProxyIcecast(stream, path.Substring("/icecast".Length));
+                    }
+                    return;
+                }
+
+                if ((method == "GET" || method == "HEAD") && relayEnabled && IsRelayPath(path))
+                {
+                    if (method == "HEAD")
+                    {
+                        string contentType = IsRelayStreamPath(path) ? "audio/mpeg" : "text/html; charset=utf-8";
+                        WriteHttp(stream, 200, "OK", contentType, new byte[0], true, true);
+                    }
+                    else
+                    {
+                        ProxyRelay(stream, RelayUpstreamPath(path));
+                    }
+                    return;
+                }
+
                 if (method == "GET" || method == "HEAD")
                 {
                     ServeStatic(stream, rawPath, method == "HEAD");
@@ -754,6 +820,137 @@ internal static class MumbleBridge
         if (publisher != null && !publisher.Closed)
         {
             publisher.SendText("{\"type\":\"channel\",\"channel\":\"" + JsonEscape(value) + "\"}");
+        }
+    }
+
+    /* ── MP3-релей: /stream.mp3 и /radio/ проксируются на локальный Node-релей ── */
+
+    private static bool IsRelayStreamPath(string path)
+    {
+        return path == "/stream.mp3" || path == "/stream" || path == "/radio/stream.mp3";
+    }
+
+    private static bool IsRelayPath(string path)
+    {
+        return IsRelayStreamPath(path)
+            || path == "/radio" || path == "/radio/"
+            || path == "/status.json" || path == "/radio/status.json";
+    }
+
+    private static string RelayUpstreamPath(string path)
+    {
+        if (IsRelayStreamPath(path)) return "/stream.mp3";
+        if (path == "/status.json" || path == "/radio/status.json") return "/status.json";
+        return "/";
+    }
+
+    private static void ProxyRelay(Stream client, string upstreamPath)
+    {
+        TcpClient upstream = new TcpClient();
+
+        try
+        {
+            upstream.NoDelay = true;
+            IAsyncResult connecting = upstream.BeginConnect(IPAddress.Loopback, relayPort, null, null);
+
+            if (!connecting.AsyncWaitHandle.WaitOne(3000, false))
+            {
+                upstream.Close();
+                WriteText(client, 502, "Bad Gateway", "Radio relay is not running");
+                return;
+            }
+
+            upstream.EndConnect(connecting);
+            upstream.ReceiveTimeout = 0;
+            upstream.SendTimeout = 10000;
+
+            using (NetworkStream net = upstream.GetStream())
+            {
+                byte[] request = Encoding.ASCII.GetBytes(
+                    "GET " + upstreamPath + " HTTP/1.1\r\n" +
+                    "Host: 127.0.0.1:" + relayPort + "\r\n" +
+                    "Connection: close\r\n" +
+                    "User-Agent: MumbleBridge/" + Version() + "\r\n\r\n");
+
+                net.Write(request, 0, request.Length);
+                net.Flush();
+
+                byte[] buffer = new byte[16384];
+                int read;
+
+                while ((read = net.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    client.Write(buffer, 0, read);
+                    client.Flush();
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            Log("relay proxy: " + error.Message);
+        }
+        finally
+        {
+            try { upstream.Close(); } catch (Exception) { }
+        }
+    }
+
+    /* ── Внешний Icecast «РадиоДивизион» (порт 8000) ────────────────
+       Прямая ссылка http://radio.example.org:8000/stream.mp3 не работает на
+       HTTPS-странице: браузер блокирует mixed content. Поэтому тот же
+       поток отдаётся через TLS моста по пути /icecast/stream.mp3. */
+
+    private const string IcecastHost = "radio.example.org";
+    private const int IcecastPort = 8000;
+
+    private static void ProxyIcecast(Stream client, string upstreamPath)
+    {
+        TcpClient upstream = new TcpClient();
+
+        try
+        {
+            upstream.NoDelay = true;
+            IAsyncResult connecting = upstream.BeginConnect(IcecastHost, IcecastPort, null, null);
+
+            if (!connecting.AsyncWaitHandle.WaitOne(5000, false))
+            {
+                upstream.Close();
+                WriteText(client, 504, "Gateway Timeout", "Icecast is not responding");
+                return;
+            }
+
+            upstream.EndConnect(connecting);
+            upstream.ReceiveTimeout = 0;
+            upstream.SendTimeout = 10000;
+
+            using (NetworkStream net = upstream.GetStream())
+            {
+                byte[] request = Encoding.ASCII.GetBytes(
+                    "GET " + upstreamPath + " HTTP/1.1\r\n" +
+                    "Host: " + IcecastHost + ":" + IcecastPort + "\r\n" +
+                    "Connection: close\r\n" +
+                    "User-Agent: MumbleBridge/" + Version() + "\r\n\r\n");
+
+                net.Write(request, 0, request.Length);
+                net.Flush();
+
+                byte[] buffer = new byte[16384];
+                int read;
+
+                while ((read = net.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    client.Write(buffer, 0, read);
+                    client.Flush();
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            Log("icecast proxy: " + error.Message);
+        }
+        finally
+        {
+            try { upstream.Close(); } catch (Exception) { }
         }
     }
 

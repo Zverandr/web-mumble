@@ -1,16 +1,24 @@
 # Дивизион 63 · Mumble
 
 Отдельное веб-приложение радиоклуба «Дивизион 63»: слушаем канал
-«Весь_Эфир» из Mumble прямо в браузере и, при желании, транслируем этот
-звук всем желающим — в локальной сети сразу, в интернете после проброса
-порта на роутере.
+«Весь_Эфир» из Mumble прямо в браузере, а при желании превращаем звук
+Mumble в интернет-радио — поток, который можно слушать на сайте клуба,
+встроить к себе на страницу или раздать в локальную сеть.
 
 Внутри — статическая страница и клиент [mumble-web](https://github.com/Johni0702/mumble-web).
-Базы данных, сборки и фоновых сервисов нет. Живой звук требует маленького
-моста `gateway/MumbleBridge.exe`: браузеры не умеют открывать TCP-соединение
-к Mumble напрямую.
+Живой звук требует моста `gateway/MumbleBridge`: браузеры не умеют открывать
+TCP-соединение к Mumble напрямую. На сервере с Linux мост работает как
+служба и вместе с вещателем `server/efir-broadcaster.py` отдаёт
+непрерывный поток для кнопки «Эфир» и для встраивания на сайты.
 
-## Быстрый старт
+```
+Mumble ──(TCP/TLS)──> efir-broadcaster.py (pymumble) ──/publish──> MumbleBridge ──/listen──> сайты и /live/
+                                                                       │
+                                                                       ├─ /icecast/stream.mp3
+                                                                       └─ /stream.mp3 (локальный MP3-релей)
+```
+
+## Быстрый старт (Windows)
 
 1. Запустите **`Запустить Mumble.bat`**.
    Откроется страница приложения, мост поднимется на `127.0.0.1:64739`.
@@ -72,30 +80,101 @@ DDNS/статический IP либо туннель до VPS. Публичн�
 разрешает запуск трансляции с любого адреса — используйте его только
 осознанно.
 
+## Радио из Mumble (серверная часть)
+
+Чтобы эфир шёл круглосуточно без браузера-издателя, в `server/` лежит
+готовая серверная часть для Linux:
+
+- `efir-broadcaster.py` — вещатель на [pymumble](https://github.com/azlux/pymumble):
+  заходит в Mumble отдельным пользователем, слушает выбранный канал,
+  декодирует Opus → PCM 48 кГц → 24 кГц и шлёт кадры по 20 мс в мост
+  (`/publish`). В тишине идут кадры тишины, чтобы поток не замирал.
+- `mumblebridge.service` — мост на .NET 8 с HTTPS/WSS на порту `64739`
+  (TLS-сертификат `--tls-pfx`), раздаёт статику, `/listen`, `/publish`,
+  прокси Icecast и локального MP3-релея.
+- `efir-watchdog.py` + таймер — каждые 2 минуты проверяет мост, поток,
+  память вещателя, сердцебиение Mumble-клиента и срок сертификата;
+  раз в сутки чистит кэш и временные файлы.
+- `cert-renew.sh` + `cert-hook.sh` + таймер — автопродление сертификата
+  Let's Encrypt через [lego](https://go-acme.github.io/lego/) (HTTP-01,
+  порт 80): проверка раз в сутки, продление за 30 дней, установка нового
+  `.crt/.key/.pfx` в мост и перезапуск служб.
+- `systemd/` — юниты и таймеры, `logrotate/efir` — ротация журналов.
+
+Канал выбирает сайт: слушатель подключается к `/listen?channel=<канал>`,
+мост запоминает канал и отправляет вещателю `{"type":"channel"}` —
+вещатель переходит в нужный канал Mumble. Канал общий для всех слушателей.
+
+Подробности установки, настройки и диагностики — в
+[`server/README.md`](server/README.md) и [`server/DOCUMENTATION.md`](server/DOCUMENTATION.md).
+
+## Встраивание радио на сайты
+
+Мост отдаёт готовые точки входа, которые легко встроить на любую страницу
+(подробнее — [`embed/README.md`](embed/README.md), пример — `embed/player.html`):
+
+**1. Плеер целиком через `<iframe>`** — страница `/live/` уже умеет WebSocket,
+Web Audio, переподключение и громкость:
+
+```html
+<iframe src="https://radio.example.org:64739/live/"
+        title="Прямой эфир" width="100%" height="460"
+        style="border:0;border-radius:16px" loading="lazy" allow="autoplay"></iframe>
+```
+
+**2. Только звук через `<audio>`** — если нужен свой дизайн кнопки:
+
+```html
+<audio controls preload="none"
+       src="https://radio.example.org:64739/icecast/stream.mp3"></audio>
+```
+
+Этот путь — TLS-прокси моста на внешний Icecast (без mixed content на
+HTTPS-странице). Если рядом с мостом запущен локальный MP3-релей на
+`127.0.0.1:64740`, мост также отдаёт его как `/stream.mp3` (и `/radio/`,
+`/radio/stream.mp3`, `/status.json`).
+
+**3. Свой плеер на WebSocket** — `wss://radio.example.org:64739/listen`:
+мост присылает JSON `stream`/`idle`/`listeners` и бинарные кадры PCM
+(s16le, 24 кГц, моно). Канал задаётся параметром `?channel=...`.
+
 ## Файлы
 
 | Путь | Назначение |
 | --- | --- |
 | `index.html` | Экран приложения и встроенный клиент mumble-web |
 | `mini.html` | Компактный экран для смартфона (только плеер) |
-| `Запустить Mumble (мини).bat` | Мост в мини-режиме: полная версия закрыта |
-| `js/app.js` | Подключение, настройки, диагностика, трансляция |
+| `js/app.js`, `js/config.js` | Подключение, настройки, диагностика, трансляция |
 | `client/` | Сборка mumble-web и патч захвата звука |
-| `css/app.css` | Оформление приложения |
-| `live/` | Страница слушателя прямого эфира |
-| `gateway/MumbleBridge.exe` | Мост WebSocket → Mumble и раздача файлов |
-| `gateway/MumbleBridge.cs` | Исходник моста (C#, .NET Framework) |
-| `sw.js` | Офлайн-оболочка для работы по HTTP(S) |
+| `css/app.css`, `css/client.css` | Оформление приложения |
+| `live/` | Страница слушателя прямого эфира (готова для `<iframe>`) |
+| `assets/`, `manifest.webmanifest`, `sw.js` | Иконки, PWA-манифест, офлайн-оболочка |
+| `*.bat`, `start-radio.cmd` | Запуск моста в Windows (обычный, мини, локальная сеть, HTTPS-радио) |
+| `gateway/MumbleBridge.cs` | Исходник моста (C#, .NET Framework 4.x / .NET 8) |
+| `gateway/MumbleBridge.csproj`, `gateway/NuGet.config` | Проект для сборки под .NET 8 (Linux) |
+| `gateway/build.bat` | Сборка `MumbleBridge.exe` компилятором Windows |
+| `gateway/README.md` | Флаги, маршруты и протокол моста |
+| `server/` | Вещатель, сторож, автопродление сертификата, systemd-юниты |
+| `embed/` | Пример и инструкция по встраиванию радио на сайты |
 
 ## Сборка моста
 
-Мост собирается встроенным компилятором Windows, без Visual Studio:
+Windows, без Visual Studio (`.NET Framework 4.x`):
 
 ```bat
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
   /nologo /target:exe ^
   /out:gateway\MumbleBridge.exe ^
   gateway\MumbleBridge.cs
+```
+
+или просто `gateway\build.bat`.
+
+Linux, `.NET 8` (`MumbleBridge.dll` для запуска через `dotnet`):
+
+```bash
+dotnet publish gateway/MumbleBridge.csproj -c Release -r linux-x64 \
+  --self-contained false -p:PublishSingleFile=false -o /opt/mumblebridge/gateway
 ```
 
 Подробности о флагах и протоколе — в `gateway/README.md`.
@@ -114,6 +193,9 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
   в одной сети.
 - **Из интернета не открывается** — проверьте проброс TCP-порта, внешний
   IP и то, что провайдер не использует CGNAT.
+- **На сервере `broadcast.active=false`** — вещатель не в Mumble:
+  `systemctl restart efir-broadcaster` и смотреть
+  `journalctl -u efir-broadcaster -n 50 --no-pager`.
 
 ## Безопасность
 
@@ -123,12 +205,13 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
 
 ## Об обезличенной версии
 
-В опубликованных исходниках реальные адреса серверов заменены
+В опубликованных исходниках реальные адреса и учётные данные заменены
 placeholder-ами: `mumble.example.org` (Mumble-сервер и публичный мост),
-`radio.example.org` (сервер с HTTPS-мостом), `example.org` (сайт клуба).
-В `start-radio.cmd` пароль TLS-сертификата заменён на `change-me`.
-Приватные ключи, сертификаты, журналы и собранные `.exe` в репозиторий не
-входят. Указанные значения при необходимости замените своими.
+`radio.example.org` (сервер с HTTPS-мостом и сертификатом),
+`example.org` (сайт клуба), `admin@example.org` (e-mail для Let's Encrypt),
+`change-me` (пароль TLS-сертификата), `192.168.1.10` (пример локального IP).
+Приватные ключи, сертификаты, журналы, дампы и собранные бинарники в
+репозиторий не входят. Указанные значения при необходимости замените своими.
 
 ## Автор и лицензия
 
@@ -136,4 +219,4 @@ placeholder-ами: `mumble.example.org` (Mumble-сервер и публичн�
 - Реализация выполнена автором при поддержке ИИ-ассистента.
 - **Copyright © 2026 Zverandr.** Все права защищены. Условия использования — в файле [LICENSE](LICENSE).
 - Данные для цитирования — в файле [CITATION.cff](CITATION.cff).
-- В составе проекта используется клиент [mumble-web](https://github.com/Johni0702/mumble-web) (ISC) и его зависимости.
+- В составе проекта используется клиент [mumble-web](https://github.com/Johni0702/mumble-web) (ISC), pymumble (GPL-3.0) и их зависимости.

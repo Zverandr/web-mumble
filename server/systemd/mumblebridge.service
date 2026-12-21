@@ -1,0 +1,22 @@
+[Unit]
+Description=MumbleBridge - WebSocket to Mumble, static app, /icecast proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mumblebridge
+Group=mumblebridge
+WorkingDirectory=/opt/mumblebridge/gateway
+# Пароль TLS-сертификата храните в /etc/mumblebridge/bridge.env (chmod 600):
+#   BRIDGE_TLS_PASS=ваш-пароль
+EnvironmentFile=/etc/mumblebridge/bridge.env
+ExecStart=/usr/local/bin/dotnet /opt/mumblebridge/gateway/MumbleBridge.dll --lan --no-browser --tls-pfx /opt/mumblebridge/gateway/tls/radio.example.org.pfx --tls-pass ${BRIDGE_TLS_PASS}
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

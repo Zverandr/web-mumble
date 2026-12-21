@@ -1,0 +1,6 @@
+[Unit]
+Description=Divizion certificate renewal for radio.example.org (Let's Encrypt HTTP-01)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/radio-broadcast/cert-renew.sh

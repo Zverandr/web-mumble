@@ -18,9 +18,10 @@ Copyright (c) 2026 Zverandr. All rights reserved.
 автора. Все права, прямо не предоставленные настоящей лицензией,
 сохраняются за автором.
 
-Сторонние компоненты, входящие в состав Проекта, распространяются на
-условиях их собственных лицензий: клиент mumble-web (© Johni0702 и
-участники, ISC) и его зависимости.
+Сторонние компоненты, входящие в состав Проекта или используемые им,
+распространяются на условиях их собственных лицензий: клиент mumble-web
+(© Johni0702 и участники, ISC) и его зависимости, а также pymumble
+(GPL-3.0), opuslib и protobuf, устанавливаемые отдельно на сервере.
 
 ---
 
@@ -38,6 +39,7 @@ Any use of the Project is permitted only with the written consent of the
 author. All rights not expressly granted by this license are reserved by
 the author.
 
-Third-party components included in the Project are distributed under
-their own licenses: the mumble-web client (© Johni0702 and contributors,
-ISC) and its dependencies.
+Third-party components included in or used by the Project are distributed
+under their own licenses: the mumble-web client (© Johni0702 and
+contributors, ISC) and its dependencies, as well as pymumble (GPL-3.0),
+opuslib and protobuf, which are installed separately on the server.

@@ -1,0 +1,25 @@
+[Unit]
+Description=Divizion Efir broadcaster (pymumble -> MumbleBridge /publish)
+After=network-online.target mumblebridge.service
+Wants=network-online.target
+Requires=mumblebridge.service
+PartOf=mumblebridge.service
+
+[Service]
+Type=simple
+User=efir
+Group=efir
+Environment=HOME=/var/lib/efir
+Environment=EFIR_CHANNEL=Весь_Эфир
+Environment=EFIR_MUMBLE_NAME=radio-bot
+Environment=EFIR_MUMBLE_HOST=mumble.example.org
+Environment=EFIR_MUMBLE_PORT=64738
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/radio-broadcast/efir-broadcaster.py
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

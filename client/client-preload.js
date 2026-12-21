@@ -236,9 +236,9 @@
     try {
       var bus = window.__dvzEnsureOutput(context);
 
-      // 4096 сэмплов — примерно 85 мс при 48 кГц: достаточно мелко для
-      // низкой задержки и достаточно крупно, чтобы не грузить сеть.
-      var processor = context.createScriptProcessor(4096, 2, 1);
+      // 1024 сэмпла — примерно 21 мс при 48 кГц: минимальная задержка
+      // захвата; колбэк лёгкий, поэтому частота сообщений не мешает.
+      var processor = context.createScriptProcessor(1024, 2, 1);
       var mute = context.createGain();
       mute.gain.value = 0;
 

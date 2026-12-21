@@ -1,0 +1,7 @@
+[Unit]
+Description=Divizion Efir watchdog (bridge + broadcaster + certificate check)
+After=mumblebridge.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/radio-broadcast/efir-watchdog.py

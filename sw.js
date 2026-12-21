@@ -1,7 +1,7 @@
 /* Офлайн-оболочка приложения. Работает только по HTTP(S), не из file://. */
 'use strict';
 
-var CACHE = 'dvz-mumble-20261205-1';
+var CACHE = 'dvz-mumble-20261210-2';
 var SHELL = [
   './',
   './index.html',

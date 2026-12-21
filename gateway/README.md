@@ -1,14 +1,21 @@
 # MumbleBridge
 
-Крошечный мост между браузером и Mumble-сервером, а заодно — статический
-веб-сервер для приложения «Дивизион 63 · Mumble». Один `.exe`, без установки
-и зависимостей: нужен только .NET Framework 4.x, который есть в Windows.
+Небольшой мост между браузером и Mumble-сервером, а заодно — статический
+веб-сервер для приложения «Дивизион 63 · Mumble», источник интернет-радио
+и TLS-прокси для потоков. Один исполняемый файл: на Windows достаточно
+.NET Framework 4.x (сборка `csc.exe`), на Linux — .NET 8 (проект
+`MumbleBridge.csproj`, служба `mumblebridge.service`).
 
 ```
 браузер ── WebSocket ──> MumbleBridge ── TCP/TLS ──> Mumble
    │                          │
-   └──── статические файлы ───┘
+   ├──── статические файлы ───┤
+   ├──── /publish → /listen ──┤   (PCM 24 кГц, моно)
+   ├──── /icecast/* ──────────┼──> внешний Icecast :8000
+   └──── /stream.mp3, /radio/ ┴──> локальный MP3-релей 127.0.0.1:64740
 ```
+
+Версия моста — `1.7` (отдаётся в `/health`).
 
 ## Запуск
 
@@ -17,14 +24,21 @@ MumbleBridge.exe
 ```
 
 По умолчанию мост слушает `127.0.0.1:64739`, раздаёт файлы из папки
-приложения и не открывает браузер. Если `.exe` лежит в подпапке `gateway`,
+приложения и не открывает браузер. Если файл лежит в подпапке `gateway`,
 мост сам поднимается на уровень выше — туда, где находится `index.html`.
+
+Linux (из `/opt/mumblebridge/gateway`):
+
+```bash
+dotnet MumbleBridge.dll --lan --no-browser \
+  --tls-pfx tls/radio.example.org.pfx --tls-pass "$BRIDGE_TLS_PASS"
+```
 
 ## Флаги
 
 | Флаг | Значение |
 | --- | --- |
-| `--port N` | Порт HTTP/WebSocket (по умолчанию `64739`) |
+| `--port N` | Порт HTTP/HTTPS/WebSocket (по умолчанию `64739`) |
 | `--host ADDR`, `--bind ADDR` | Адрес прослушивания (по умолчанию `127.0.0.1`) |
 | `--lan` | Слушать все интерфейсы (`0.0.0.0`), ссылка для локальной сети |
 | `--mini` | Мини-режим: `/` и `/index.html` перенаправляются на `/mini.html` |
@@ -32,21 +46,50 @@ MumbleBridge.exe
 | `--mumble-host NAME` | Mumble-сервер (по умолчанию `mumble.example.org`) |
 | `--mumble-port N` | TLS-порт Mumble (по умолчанию `64738`) |
 | `--root DIR` | Папка со статическим приложением |
-| `--max-connections N` | Одновременных гостей (по умолчанию `200`) |
+| `--max-connections N` | Одновременных гостей/слушателей (по умолчанию `200`) |
+| `--tls-pfx FILE` | PFX-сертификат; включает HTTPS/WSS на том же порту |
+| `--tls-pass PASS` | Пароль PFX-сертификата |
+| `--relay-port N` | Порт локального MP3-релея для `/stream.mp3` (по умолчанию `64740`) |
+| `--no-relay` | Отключить прокси `/stream.mp3` и `/radio/` |
 | `--open` | Открыть приложение в браузере |
 | `--no-browser` | Не открывать браузер |
 | `--help` | Показать справку |
+
+HTTPS/WSS определяется автоматически по первому байту соединения на том же
+порту: с `--tls-pfx` мост одновременно принимает `http://`, `https://`,
+`ws://` и `wss://`.
 
 ## Маршруты
 
 | Маршрут | Назначение |
 | --- | --- |
 | `GET /` | Приложение (в режиме `--mini` — редирект на `/mini.html`) |
-| `GET /live/` | Страница слушателя прямого эфира |
+| `GET /mini.html` | Компактный плеер для смартфона |
+| `GET /live/` | Страница слушателя прямого эфира (готова для `<iframe>`) |
 | `GET /health` | Состояние моста в JSON |
-| `WS /` | Прозрачный прокси WebSocket → Mumble |
-| `WS /publish?...` | Издатель трансляции |
-| `WS /listen` | Слушатель трансляции |
+| `GET /control`, `GET /select` | Текущий канал и состояние эфира; `?channel=...` переключает канал |
+| `WS /` | Прозрачный прокси WebSocket → Mumble (клиент mumble-web) |
+| `WS /publish?...` | Издатель потока (вещатель) |
+| `WS /listen` | Слушатель потока; `?channel=...` выбирает канал |
+| `GET /icecast/*` | TLS-прокси на внешний Icecast `radio.example.org:8000` |
+| `GET /stream.mp3`, `/stream`, `/radio/stream.mp3` | Прокси на локальный MP3-релей `127.0.0.1:64740` |
+| `GET /radio/`, `/radio` | Страница плеера локального MP3-релея (прокси) |
+| `GET /status.json`, `/radio/status.json` | Статус локального MP3-релея (прокси) |
+
+### `/icecast/stream.mp3`
+
+Поток «РадиоДивизион» живёт на `http://radio.example.org:8000/stream.mp3`.
+На HTTPS-странице браузер блокирует такой адрес как mixed content, поэтому
+мост отдаёт тот же поток по TLS: `https://<мост>/icecast/stream.mp3`.
+Прокси не буферизует и не перекодирует данные — только перекладывает байты.
+
+### `/stream.mp3` и `/radio/`
+
+Если рядом с мостом запущен локальный MP3-релей на `127.0.0.1:64740`
+(порт меняется флагом `--relay-port`), мост проксирует его поток по пути
+`/stream.mp3` (и `/stream`, `/radio/stream.mp3`), а также страницы
+`/radio/` и `/status.json`. Если релей не запущен, эти пути отвечают
+`502 Bad Gateway`. Флаг `--no-relay` отключает маршруты совсем.
 
 ### Мини-режим
 
@@ -63,42 +106,65 @@ MumbleBridge.exe
   "mumble": { "host": "mumble.example.org", "port": 64738 },
   "connections": 0,
   "maxConnections": 200,
-  "version": "1.2",
+  "version": "1.7",
   "lan": ["192.168.1.10"],
   "port": 64739,
+  "secure": true,
+  "tlsError": "",
+  "channel": "Весь_Эфир",
   "publish": "local",
   "broadcast": {
-    "active": false,
-    "listeners": 0,
+    "active": true,
+    "listeners": 3,
     "sampleRate": 24000,
     "channels": 1,
-    "uptime": 0,
-    "frames": 0
+    "uptime": 3600,
+    "frames": 180000
   }
 }
 ```
 
 `publish` принимает значения `local` (только локальная сеть) и `open`
-(разрешено с любого адреса).
+(разрешено с любого адреса). `secure` показывает, загружен ли TLS-сертификат;
+`tlsError` — последняя ошибка TLS-рукопожатия (пусто, если её не было).
+`channel` — выбранный канал Mumble, общий для всех слушателей.
+
+### Выбор канала
+
+Любой запрос с параметром `?channel=<имя>` — `/listen?channel=...`,
+`/publish?channel=...`, `/control?channel=...`, `/select?channel=...` —
+запоминает канал и отправляет вещателю текстовое сообщение:
+
+```json
+{"type":"channel","channel":"Весь_Эфир"}
+```
+
+Вещатель переходит в указанный канал Mumble. Пустой `channel` сбрасывает
+выбор.
 
 ### Трансляция
 
 ```
-WS /publish?rate=24000&ch=1&name=web01
+WS /publish?rate=24000&ch=1&channel=Весь_Эфир&name=web01
 ```
 
 Издатель отправляет бинарные кадры — сырой PCM: знаковые 16 бит,
 little-endian, моно, 24 кГц. Мост пересылает их всем подключённым
 слушателям `/listen`. Одновременно может быть только один издатель:
 второму придёт JSON `{"type":"error","message":"broadcast already active"}`
-и закрытие с кодом `1013`.
+и закрытие с кодом `1013`. Допустимая частота — 8000–48000 Гц, каналов —
+1 или 2.
+
+После WebSocket-рукопожатия таймаут чтения снимается: слушатель только
+принимает звук и может молчать сколько угодно, соединение не рвётся через
+30 секунд.
 
 Слушатель получает:
 
 ```json
-{"type":"stream","format":"pcm-s16le","sampleRate":24000,"channels":1}
+{"type":"stream","format":"pcm-s16le","sampleRate":24000,"channels":1,"channel":"Весь_Эфир"}
 {"type":"listeners","count":3}
-{"type":"idle"}
+{"type":"idle","channel":"Весь_Эфир"}
 ```
 
 и бинарные кадры PCM между сообщениями. При старте/остановке трансляции
@@ -111,6 +177,8 @@ little-endian, моно, 24 кГц. Мост пересылает их всем 
 
 ## Сборка
 
+Windows, встроенный компилятор .NET Framework 4.x (без NuGet и Visual Studio):
+
 ```bat
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
   /nologo /target:exe ^
@@ -118,8 +186,16 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe ^
   MumbleBridge.cs
 ```
 
-Компилятор входит в состав Windows (.NET Framework 4.x). Ни NuGet, ни
-Visual Studio не нужны.
+Linux, .NET 8 SDK (`MumbleBridge.dll` для запуска через `dotnet`):
+
+```bash
+dotnet publish MumbleBridge.csproj -c Release -r linux-x64 \
+  --self-contained false -p:PublishSingleFile=false -o out
+```
+
+`MumbleBridge.csproj` в репозитории по умолчанию описывает self-contained
+single-file сборку под `linux-x64`; параметры можно переопределить в
+командной строке.
 
 ## Замечания
 

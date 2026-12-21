@@ -1,0 +1,21 @@
+[Unit]
+Description=Divizion Efir broadcaster (headless Chrome -> MumbleBridge /publish)
+After=network-online.target mumblebridge.service
+Wants=network-online.target
+Requires=mumblebridge.service
+
+[Service]
+Type=simple
+User=efir
+Group=efir
+Environment=HOME=/var/lib/efir
+Environment=EFIR_CHROME_PROFILE=/var/lib/efir/chrome-profile
+Environment=EFIR_CHANNEL=Весь_Эфир
+ExecStart=/opt/radio-broadcast/start-broadcaster.sh
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

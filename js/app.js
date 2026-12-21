@@ -415,7 +415,8 @@
     if (!gateway) return '';
 
     return (gateway.secure ? 'wss://' : 'ws://') + gateway.host + ':' + gateway.port +
-      '/publish?rate=24000&ch=1&name=' + encodeURIComponent(guest || 'web');
+      '/publish?rate=24000&ch=1&channel=' + encodeURIComponent(channel || 'Весь_Эфир') +
+      '&name=' + encodeURIComponent(guest || 'web');
   }
 
   function setBroadcastMode(mode) {
