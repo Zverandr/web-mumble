@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Дивизион 63 · Mumble">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2a39"/>
+      <stop offset="1" stop-color="#071820"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9bfce3"/>
+      <stop offset="1" stop-color="#14c39d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#14c39d" stroke-opacity=".12" stroke-width="2"/>
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#14c39d" stroke-opacity=".18" stroke-width="2"/>
+  <path d="M256 96 402 176v160L256 416 110 336V176L256 96Z" fill="none" stroke="url(#teal)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M256 178v104M204 230h104" stroke="url(#teal)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M188 304c18 20 39 30 68 30s50-10 68-30" fill="none" stroke="url(#teal)" stroke-width="20" stroke-linecap="round"/>
+</svg>

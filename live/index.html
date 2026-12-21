@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Прямой эфир · Дивизион 63</title>
+  <meta name="description" content="Прямой эфир радиоклуба «Дивизион 63» из Mumble. Слушайте канал «Весь_Эфир» в браузере.">
+  <meta name="theme-color" content="#071820">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="live.css?v=20261124">
+</head>
+<body>
+  <div class="live-shell">
+    <header class="live-topbar">
+      <span class="live-brand">
+        <span class="live-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M24 5.5 41 14.5v19L24 42.5 7 33.5v-19L24 5.5Z" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M24 13v10.2M17 20.2h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M16.5 30.5c2.2 2.4 4.7 3.6 7.5 3.6s5.3-1.2 7.5-3.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="live-brand-copy">
+          <strong>Дивизион 63</strong>
+          <small>Прямой эфир · Mumble</small>
+        </span>
+      </span>
+
+      <span class="live-pill" id="live-pill" data-tone="wait">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="live-pill-text">Подключение…</span>
+      </span>
+    </header>
+
+    <main class="live-main">
+      <section class="live-card">
+        <div class="live-stage">
+          <div class="live-art" aria-hidden="true">
+            <span class="live-ring"></span>
+            <span class="live-ring"></span>
+            <span class="live-core">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="M5 12.5h22M8.5 12.5v12h15v-12M12 8.5l4-3 4 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="16" cy="19" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+              </svg>
+            </span>
+            <span class="live-wave live-wave-1"></span>
+            <span class="live-wave live-wave-2"></span>
+          </div>
+
+          <span class="live-kicker">Радиоклуб «Дивизион 63» · Самара</span>
+          <h1>Канал «Весь_Эфир»</h1>
+          <p id="live-caption">Подключаемся к мосту клуба…</p>
+
+          <button class="live-start" id="live-start" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M7 5.5 18 12 7 18.5v-13Z" fill="currentColor"/>
+            </svg>
+            Слушать эфир
+          </button>
+
+          <div class="live-meters" aria-live="polite">
+            <span class="live-meter"><b id="live-listeners">0</b> <span id="live-listeners-label">слушателей</span></span>
+            <span class="live-meter">PCM · 24 кГц · моно</span>
+          </div>
+        </div>
+
+        <div class="live-controls">
+          <button class="live-btn" id="live-toggle" type="button" aria-pressed="false" title="Пауза">
+            <svg class="icon-pause" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <svg class="icon-play" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M8 5.5 18 12 8 18.5v-13Z" fill="currentColor"/>
+            </svg>
+            <span id="live-toggle-text">Пауза</span>
+          </button>
+
+          <button class="live-btn live-btn-icon" id="live-mute" type="button" aria-label="Выключить звук" aria-pressed="false" title="Выключить звук">
+            <svg class="icon-on" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 9.5h4L13 5.5v13L8 14.5H4v-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <svg class="icon-off" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 9.5h4L13 5.5v13L8 14.5H4v-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="m16 9 5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <label class="live-volume">
+            <span class="sr-only">Громкость</span>
+            <input id="live-volume" type="range" min="0" max="100" step="1" value="100">
+          </label>
+
+          <span class="live-spacer"></span>
+          <span class="live-only">Только приём</span>
+        </div>
+      </section>
+
+      <p class="live-note">
+        Звук идёт из Mumble через мост клуба. Если тишина — эфир ещё не начался
+        или ведущий не включил трансляцию.
+      </p>
+    </main>
+
+    <footer class="live-footer">
+      <span>Дивизион 63 · Самара</span>
+      <span>Радиоклуб «Дивизион 63»</span>
+    </footer>
+  </div>
+
+  <div class="live-toast" id="live-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="live.js?v=20261125"></script>
+</body>
+</html>

@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mumble · онлайн-эфир «Дивизион 63»</title>
+  <meta name="description" content="Онлайн-эфир радиоклуба «Дивизион 63» в браузере: канал «Весь_Эфир», только приём, без регистрации и установки.">
+  <meta name="theme-color" content="#071820">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <!-- Манифест подключается из js/app.js только по HTTP(S): из file:// браузер
+       не может его загрузить и пишет ошибку CORS в консоль. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css?v=20261134">
+  <link rel="stylesheet" href="css/client.css?v=20261124">
+
+  <script src="js/config.js?v=20261128"></script>
+  <script src="client/client-preload.js?v=20261205-2"></script>
+  <script src="client/config.js"></script>
+  <script src="client/client-config.js?v=20261128"></script>
+  <script src="client/theme.js?v=20261125"></script>
+  <script src="client/matrix.js"></script>
+  <script>
+    /* Компактный режим для смартфона: index.html?mini=1 или mini.html */
+    (function () {
+      if (!/[?&]mini(?:=1|=true|=yes)?(?:&|$)/.test(window.location.search)) return;
+      document.documentElement.classList.add('mini');
+      document.title = 'Эфир · Дивизион 63';
+    }());
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Дивизион 63 · Mumble — на главную">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M24 5.5 41 14.5v19L24 42.5 7 33.5v-19L24 5.5Z" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M24 13v10.2M17 20.2h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M16.5 30.5c2.2 2.4 4.7 3.6 7.5 3.6s5.3-1.2 7.5-3.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">Дивизион 63</span>
+          <span class="brand-sub">Mumble · онлайн-эфир</span>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <span class="bridge-pill" id="bridge-pill" data-tone="idle" title="Состояние WebSocket-моста">
+          <span class="bridge-dot" aria-hidden="true"></span>
+          <span id="bridge-pill-text">Мост: проверка…</span>
+        </span>
+        <button class="icon-btn" id="settings-open" type="button" aria-label="Настройки подключения" title="Настройки подключения">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.7-1.2-1.8-3.1-2 .8a7.5 7.5 0 0 0-2.6-1.5L14.3 3h-3.6l-.4 2.5a7.5 7.5 0 0 0-2.6 1.5l-2-.8-1.8 3.1 1.7 1.2a7.7 7.7 0 0 0 0 3l-1.7 1.2 1.8 3.1 2-.8a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h3.6l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2 .8 1.8-3.1-1.7-1.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Радиоклуб «Дивизион 63» · Самара</span>
+          <h1>Клубный эфир<br><span>прямо в браузере</span></h1>
+          <p class="hero-lead">
+            Канал <strong>«Весь_Эфир»</strong> в Mumble. Гость входит под именем
+            <code>webNN</code>, слышит голоса участников и ничего не передаёт в эфир:
+            микрофон отключён на уровне приложения.
+          </p>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="listen-cta" type="button">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 5.5 18 12 7 18.5v-13Z" fill="currentColor"/>
+              </svg>
+              Слушать эфир
+            </button>
+            <button class="btn btn-ghost btn-lg" id="check-bridge" type="button">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L20 9.4M20 4.8v4.6h-4.6M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4 14.6M4 19.2v-4.6h4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Проверить мост
+            </button>
+          </div>
+
+          <ul class="feature-pills" aria-label="Особенности">
+            <li>Только приём</li>
+            <li>Без регистрации</li>
+            <li>24/7</li>
+            <li>Бесплатно</li>
+          </ul>
+
+          <p class="hero-note">
+            Работает из файла или с любого хостинга. Для живого звука нужен
+            WebSocket-мост — крошечный помощник, который запускается одним двойным щелчком.
+            <button class="link-btn" id="hero-settings" type="button">Настроить</button>
+          </p>
+        </div>
+
+        <div class="player" id="player">
+          <div class="player-head">
+            <div>
+              <span class="player-kicker">Прямой эфир · Mumble</span>
+              <h2 class="player-title">Канал «<span id="channel-name">Весь_Эфир</span>»</h2>
+            </div>
+            <div class="player-status">
+              <span class="state-pill" id="conn-state" data-tone="idle">
+                <span class="state-dot" aria-hidden="true"></span>
+                <span id="conn-state-text">Не подключён</span>
+              </span>
+              <span class="guest-chip" id="guest-chip" hidden>web01</span>
+            </div>
+          </div>
+
+          <div class="stage" id="stage">
+            <div class="stage-body" id="stage-body">
+              <div class="loading-container" data-bind="css: { loaded: true }">
+      <div class="loading-circle" data-bind="css: { loaded: true }"></div>
+    </div>
+    <div id="container" style="display: none" data-bind="visible: true,
+                                                         css: { minimal: minimalView }">
+      <!-- ko with: connectDialog --> 
+      <div class="connect-dialog dialog" data-bind="visible: visible() && !joinOnly()">
+          <div class="dialog-header">
+            Connect to Server
+          </div>
+          <form data-bind="submit: connect">
+            <table>
+                <tr data-bind="if: $root.config.connectDialog.address">
+                  <td>Address</td>
+                  <td><input id="address" type="text" data-bind="value: address" required></td>
+                </tr>
+                <tr data-bind="if: $root.config.connectDialog.port">
+                  <td>Port</td>
+                  <td><input id="port" type="text" data-bind="value: port" required></td>
+                </tr>
+                <tr data-bind="if: $root.config.connectDialog.token">
+                  <td>Token</td>
+                  <td><input id="token" type="text" data-bind="value: token"></td>
+                </tr>
+                <tr data-bind="if: $root.config.connectDialog.username">
+                  <td>Username</td>
+                  <td><input id="username" type="text" data-bind="value: username" required></td>
+                </tr>
+                <tr data-bind="if: $root.config.connectDialog.password">
+                  <td>Password</td>
+                  <td><input id="password" type="password" data-bind="value: password"></td>
+                </tr>
+            </table>
+            <div class="dialog-footer">
+              <input class="dialog-close" type="button" data-bind="click: hide" value="Cancel">
+              <input class="dialog-submit" type="submit" value="Connect">
+            </div>
+          </form>
+        </div>
+      <!-- /ko -->
+      <!-- ko with: connectDialog -->
+      <div class="join-dialog dialog" data-bind="visible: visible() && joinOnly()">
+          <div class="dialog-header">
+            Mumble Voice Conference
+          </div>
+          <form data-bind="submit: connect">
+            <input class="dialog-submit" type="submit" value="Join Conference">
+          </form>
+        </div>
+      <!-- /ko -->
+      <!-- ko with: connectErrorDialog -->
+       <div class="connect-dialog error-dialog dialog" data-bind="visible: visible()">
+          <div class="dialog-header">
+            Failed to connect
+          </div>
+          <form data-bind="submit: connect">
+            <table>
+                <tr>
+                  <td colspan=2>
+                    <!-- ko if: type() == 0 || type() == 8 -->
+                    The connection has been refused.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 1 -->
+                    The server uses an incompatible version.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 2 -->
+                    Your user name was rejected. Maybe try a different one?
+                    <!-- /ko -->
+                    <!-- ko if: type() == 3 -->
+                    The given password is incorrect.
+                    The user name you have chosen requires a special one.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 4 -->
+                    The given password is incorrect.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 5 -->
+                    The user name you have chosen is already in use.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 6 -->
+                    The server is full.
+                    <!-- /ko -->
+                    <!-- ko if: type() == 7 -->
+                    The server requires you to provide a client certificate
+                    which is not supported by this web application.
+                    <!-- /ko -->
+                    <br>
+                    The server reports:
+                    <br>
+                    "<span class="connect-error-reason" data-bind="text: reason"></span>"
+                  </td>
+                </tr>
+                <tr data-bind="if: type() == 2 || type() == 3 || type() == 5">
+                  <td>Username</td>
+                  <td><input id="username" type="text" data-bind="value: username" required></td>
+                </tr>
+                <tr data-bind="if: type() == 3 || type() == 4">
+                  <td>Password</td>
+                  <td><input id="password" type="password" data-bind="value: password" required></td>
+                </tr>
+            </table>
+            <div class="dialog-footer">
+              <input class="dialog-close" type="button" value="Cancel"
+                     data-bind="click: hide, visible: !joinOnly()">
+              <input class="dialog-submit" type="submit" value="Retry">
+            </div>
+          </form>
+        </div>
+      <!-- /ko -->
+      <!-- ko with: connectionInfo -->
+      <div class="connection-info-dialog dialog" data-bind="visible: visible">
+        <div class="dialog-header">
+          Connection Information
+        </div>
+        <div class="dialog-content">
+          <h3>Version</h3>
+          <!-- ko with: serverVersion -->
+          Protocol
+          <span data-bind="text: major + '.' + minor + '.' + patch"></span>.
+          <br>
+          <br>
+          <span data-bind="text: release"></span>
+          <br>
+          <span data-bind="text: os"></span>
+          <span data-bind="text: osVersion"></span>
+          <br>
+          <!-- /ko -->
+          <!-- ko if: !serverVersion() -->
+          Unknown
+          <!-- /ko -->
+
+          <h3>Control channel</h3>
+          <span data-bind="text: latencyMs().toFixed(2)"></span> ms average latency
+          (<span data-bind="text: latencyDeviation().toFixed(2)"></span> deviation)
+          <br>
+          <br>
+          Remote host <span data-bind="text: remoteHost"></span>
+          (port <span data-bind="text: remotePort"></span>)
+          <br>
+
+          <h3>Audio bandwidth</h3>
+          Maximum <span data-bind="text: (maxBitrate()/1000).toFixed(1)"></span> kbits/s
+          (<span data-bind="text: (maxBandwidth()/1000).toFixed(1)"></span> kbits/s with overhead)
+          <br>
+          Current <span data-bind="text: (currentBitrate()/1000).toFixed(1)"></span> kbits/s
+          (<span data-bind="text: (currentBandwidth()/1000).toFixed(1)"></span> kbits/s with overhead)
+          <br>
+          Codec: <span data-bind="text: codec"></span>
+        </div>
+        <div class="dialog-footer">
+          <input class="dialog-close" type="button" data-bind="click: hide" value="OK">
+        </div>
+      </div>
+      <!-- /ko -->
+      <!-- ko with: settingsDialog -->
+      <div class="settings-dialog dialog" data-bind="visible: $data">
+          <div class="dialog-header">
+            Settings
+          </div>
+          <form data-bind="submit: $root.applySettings">
+            <table>
+                <tr>
+                  <td>Transmission</td>
+                  <td>
+                    <select data-bind='value: voiceMode'>
+                      <option value="cont">Continuous</option>
+                      <option value="vad">Voice Activity</option>
+                      <option value="ptt">Push To Talk</option>
+                  </td>
+                </tr>
+                <tr data-bind="visible: voiceMode() == 'vad'">
+                  <td colspan="2">
+                    <div class="mic-volume-container">
+                      <div class="mic-volume" data-bind="style: {
+                          width: testVadLevel()*100 + '%',
+                          background: testVadActive() ? 'green' : 'red'
+                        }"></div>
+                    </div>
+                    <input type="range" min="0" max="1" step="0.01"
+                           data-bind="value: vadLevel">
+                  </td>
+                </tr>
+                <tr data-bind="visible: voiceMode() == 'ptt'">
+                  <td>PTT Key</td>
+                  <td>
+                    <input type="button" data-bind="value: pttKeyDisplay, click: recordPttKey">
+                  </td>
+                </tr>
+                <tr>
+                  <td>Audio Quality</td>
+                  <td><span data-bind="text: (audioBitrate()/1000).toFixed(1)"></span> kbit/s</td>
+                </tr>
+                <tr>
+                  <td colspan="2">
+                    <input type="range" min="8000" max="96000" step="8"
+                           data-bind="value: audioBitrate, valueUpdate: 'input'">
+                  </td>
+                </tr>
+                <tr>
+                  <td>Audio per packet</td>
+                  <td><span data-bind="text: msPerPacket"></span> ms</td>
+                </tr>
+                <tr>
+                  <td colspan="2">
+                    <input type="range" min="10" max="60" step="10"
+                           data-bind="value: msPerPacket, valueUpdate: 'input'">
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="bandwidth-info">
+                    <span data-bind="text: (totalBandwidth()/1000).toFixed(1)"></span>
+                    kbit/s
+                    (Audio
+                    <span data-bind="text: (audioBitrate()/1000).toFixed(1)"></span>,
+                    Position
+                    <span data-bind="text: (positionBandwidth()/1000).toFixed(1)"></span>,
+                    Overhead
+                    <span data-bind="text: (overheadBandwidth()/1000).toFixed(1)"></span>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>Show Avatars</td>
+                  <td>
+                    <select data-bind='value: showAvatars'>
+                      <option value="always">Always</option>
+                      <option value="own_channel">Same Channel</option>
+                      <option value="linked_channel">Linked Channels</option>
+                      <option value="minimal_only">Minimal View</option>
+                      <option value="never">Never</option>
+                  </td>
+                </tr>
+                <tr>
+                    <td colspan="2">
+                        <input type="checkbox" data-bind="checked: userCountInChannelName">
+                        Show user count after channel name
+                    </td>
+                </tr>
+            </table>
+            <div class="dialog-footer">
+              <input class="dialog-close" type="button" data-bind="click: $root.closeSettings" value="Cancel">
+              <input class="dialog-submit" type="submit" value="Apply">
+            </div>
+          </form>
+        </div>
+      <!-- /ko -->
+      <img class="avatar-view" data-bind="visible: avatarView, attr: { src: avatarView },
+                                          click: function () { avatarView(null) }"></img>
+      <!-- ko with: userContextMenu -->
+      <ul class="context-menu" data-bind="if: target,
+                                          style: { left: posX() + 'px',
+                                                   top:  posY() + 'px' }">
+
+        <!-- ko with: target -->
+        <li data-bind="css: { disabled: !canChangeMute() }">
+          Mute
+        </li>
+        <li data-bind="css: { disabled: !canChangeDeafen() }">
+          Deafen
+        </li>
+        <li data-bind="css: { disabled: !canChangePrioritySpeaker() }">
+          Priority Speaker
+        </li>
+
+        <li data-bind="css: { disabled: !canLocalMute() }">
+          Local Mute
+        </li>
+        <li data-bind="css: { disabled: !canIgnoreMessages() }">
+          Ignore Messages
+        </li>
+
+        <li data-bind="css: { disabled: !canChangeComment() }, visible: comment">
+          View Comment
+        </li>
+        <!-- ko if: $data === $root.thisUser() -->
+        <li data-bind="css: { disabled: !canChangeComment() }, visible: true">
+          Change Comment
+        </li>
+        <!-- /ko -->
+        <!-- ko if: $data !== $root.thisUser() -->
+        <li data-bind="css: { disabled: !canChangeComment() }, visible: comment">
+          Reset Comment
+        </li>
+        <!-- /ko -->
+
+        <li data-bind="css: { disabled: !canChangeAvatar() }, visible: texture,
+                       click: viewAvatar">
+          View Avatar
+        </li>
+        <!-- ko if: $data === $root.thisUser() -->
+        <li data-bind="css: { disabled: !canChangeAvatar() }, visible: true,
+                       click: changeAvatar">
+          Change Avatar
+        </li>
+        <!-- /ko -->
+        <li data-bind="css: { disabled: !canChangeAvatar() }, visible: texture,
+                       click: removeAvatar">
+          Reset Avatar
+        </li>
+
+        <li data-bind="css: { disabled: true }, visible: true">
+          Send Message
+        </li>
+        <li data-bind="css: { disabled: true }, visible: true">
+          Information
+        </li>
+
+        <li data-bind="visible: $data === $root.thisUser(),
+                       css: { checked: selfMute },
+                       click: toggleMute">
+          Self Mute
+        </li>
+        <li data-bind="visible: $data === $root.thisUser(),
+                       css: { checked: selfDeaf },
+                       click: toggleDeaf">
+          Self Deafen
+        </li>
+
+        <!-- ko if: $data !== $root.thisUser() -->
+        <li data-bind="css: { disabled: true }, visible: true">
+          Add Friend
+        </li>
+        <li data-bind="css: { disabled: true }, visible: false">
+          Remove Friend
+        </li>
+        <!-- /ko -->
+
+        <!-- /ko -->
+      </ul>
+      <!-- /ko -->
+      <!-- ko with: channelContextMenu -->
+      <ul class="context-menu" data-bind="if: target,
+                                          style: { left: posX() + 'px',
+                                                   top:  posY() + 'px' }">
+
+        <!-- ko with: target -->
+        <li data-bind="visible: users.indexOf($root.thisUser()) === -1,
+                       css: { disabled: !canJoin() },
+                       click: $root.requestMove.bind($root, $root.thisUser())">
+          Join Channel
+        </li>
+        <li data-bind="css: { disabled: !canAdd() }">
+          Add
+        </li>
+        <li data-bind="css: { disabled: !canEdit() }">
+          Edit
+        </li>
+        <li data-bind="css: { disabled: !canRemove() }">
+          Remove
+        </li>
+
+        <li data-bind="css: { disabled: !canLink() }">
+          Link
+        </li>
+        <li data-bind="css: { disabled: !canUnlink() }">
+          Unlink
+        </li>
+        <li data-bind="css: { disabled: !canUnlink() }">
+          Unlink All
+        </li>
+
+        <li data-bind="css: { disabled: true }">
+          Copy Mumble URL
+        </li>
+        <li data-bind="css: { disabled: true }">
+          Copy Mumble-Web URL
+        </li>
+        <li data-bind="css: { disabled: !canSendMessage() }">
+          Send Message
+        </li>
+
+        <!-- /ko -->
+      </ul>
+      <!-- /ko -->
+      <script type="text/html" id="user-tag">
+        <span class="user-tag" data-bind="text: name"></span>
+      </script>
+      <script type="text/html" id="channel-tag">
+        <span class="channel-tag" data-bind="text: name"></span>
+      </script>
+      <div class="toolbar" data-bind="css: { 'toolbar-horizontal': toolbarHorizontal(),
+                                             'toolbar-vertical': !toolbarHorizontal() }">
+        <img class="handle-horizontal" src="client/f2fc230fc7d9a9b8f6f03d342f6e94b2.svg"
+             data-bind="click: toggleToolbarOrientation">
+        <img class="handle-vertical" src="client/9ae3dac014f51d714254cf522602cec0.svg"
+             data-bind="click: toggleToolbarOrientation">
+        <img class="tb-connect" data-bind="visible: !connectDialog.joinOnly(),
+                                           click: connectDialog.show"
+                      rel="connect" src="client/22ecf0ecde1ae2a6281265174b7fa355.svg">
+        <img class="tb-information" rel="information" src="client/82747b4bbd0cfe92292f74cd27f2763e.svg"
+             data-bind="click: connectionInfo.show,
+                        css: { disabled: !thisUser() }">
+        <div class="divider"></div>
+        <img class="tb-mute" data-bind="visible: !selfMute(),
+                              click: function () { requestMute(thisUser()) }"
+                      rel="mute" src="client/8f75583a16890ab851fc3f121fc63f89.svg">
+        <img class="tb-unmute tb-active" data-bind="visible: selfMute,
+                              click: function () { requestUnmute(thisUser()) }"
+                      rel="unmute" src="client/f54b0be1d559b03ad8d945e988ec8ed4.svg">
+        <img class="tb-deaf" data-bind="visible: !selfDeaf(),
+                              click: function () { requestDeaf(thisUser()) }"
+                      rel="deaf" src="client/0ce7650c4d5a52a5323868f75588e1c7.svg">
+        <img class="tb-undeaf tb-active" data-bind="visible: selfDeaf,
+                              click: function () { requestUndeaf(thisUser()) }"
+                      rel="undeaf" src="client/d5ba30b381ebc262ba3871eaed9d7102.svg">
+        <img class="tb-record" data-bind="click: function(){}"
+                      rel="record" src="client/7b86c879d50808c66816ed3338f26557.svg">
+        <div class="divider"></div>
+        <img class="tb-comment" data-bind="click: commentDialog.show"
+                      rel="comment" src="client/077f1c5bd335be073c48c340b01f58bc.svg">
+        <div class="divider"></div>
+        <img class="tb-settings" data-bind="click: openSettings"
+                      rel="settings" src="client/50dddae19e7bf601b168f46a1303674b.svg">
+        <div class="divider"></div>
+        <img class="tb-sourcecode" data-bind="click: openSourceCode"
+                      rel="Source Code" src="client/71edeaefdc2f5a19dc84298669af6962.svg">
+      </div>
+      <div class="chat">
+        <script type="text/html" id="log-generic">
+          <span data-bind="text: value"></span>
+        </script>
+        <script type="text/html" id="log-welcome-message">
+          Welcome message: <span data-bind="html: message"></span>
+        </script>
+        <script type="text/html" id="log-chat-message">
+          <span data-bind="visible: channel">
+            (Channel)
+          </span>
+          <span data-bind="template: { name: 'user-tag', data: user }"></span>:
+          <span class="message-content" data-bind="html: message"></span>
+        </script>
+        <script type="text/html" id="log-chat-message-self">
+          To
+          <span data-bind="template: { if: $data.channel, name: 'channel-tag', data: $data.channel }">
+          </span><span data-bind="template: { if: $data.user, name: 'user-tag', data: $data.user }">
+          </span>:
+          <span class="message-content" data-bind="html: message"></span>
+        </script>
+        <script type="text/html" id="log-disconnect">
+        </script>
+        <div class="log" data-bind="foreach: {
+          data: log,
+          afterRender: function (e) {
+            [].forEach.call(e[1].getElementsByTagName('a'), function(e){e.target = '_blank'})
+          }
+        }">
+          <div class="log-entry">
+            <span class="log-timestamp" data-bind="text: $root.getTimeString()"></span>
+            <!-- ko template: { data: $data, name: function(l) { return 'log-' + l.type; } } -->
+            <!-- /ko -->
+          </div>
+        </div>
+        <form data-bind="submit: submitMessageBox">
+          <input id="message-box" type="text" data-bind="
+              attr: { placeholder: messageBoxHint }, textInput: messageBox">
+        </form>
+      </div>
+      <script type="text/html" id="channel">
+        <div class="channel" data-bind="
+            click: $root.select, 
+            event: {
+              contextmenu: openContextMenu,
+              dblclick: $root.requestMove.bind($root, $root.thisUser())
+            },
+            css: {
+              selected: $root.selected() === $data,
+              currentChannel: users.indexOf($root.thisUser()) !== -1
+            }">
+          <div class="channel-status">
+            <img class="channel-description" data-bind="visible: description"
+                alt="description" src="client/077f1c5bd335be073c48c340b01f58bc.svg">
+          </div>
+          <div data-bind="if: description">
+            <div class="channel-description tooltip" data-bind="html: description"></div>
+          </div>
+          <img class="channel-icon" src="client/b78ed441778f2e4ce1201a75af76594e.svg"
+            data-bind="visible: !linked() && $root.thisUser().channel() !== $data">
+          <img class="channel-icon-active" src="client/b78ed441778f2e4ce1201a75af76594e.svg"
+            data-bind="visible: $root.thisUser().channel() === $data">
+          <img class="channel-icon-linked" src="client/86d4f1d7547270ff26f08a9271e7edcb.svg"
+            data-bind="visible: linked() && $root.thisUser().channel() !== $data">
+          <div class="channel-name">
+            <span data-bind="text: name"></span>
+            <!-- ko if: $root.settings.userCountInChannelName() && userCount() !== 0 -->
+            &nbsp;(<span data-bind="text: userCount()"></span>)
+            <!-- /ko -->
+          </div>
+        </div>
+        <!-- ko if: expanded -->
+        <!-- ko foreach: users -->
+        <div class="user-wrapper">
+          <div class="user-tree"></div>
+          <div class="user" data-bind="
+                click: $root.select,
+                event: {
+                  contextmenu: openContextMenu
+                },
+                css: {
+                  thisClient: $root.thisUser() === $data,
+                  selected: $root.selected() === $data
+                }">
+            <div class="user-status" data-bind="attr: { title: state }">
+              <img class="user-comment" data-bind="visible: comment"
+                  alt="comment" src="client/077f1c5bd335be073c48c340b01f58bc.svg">
+              <img class="user-server-mute" data-bind="visible: mute"
+                  alt="server mute" src="client/296b612d2847da52749549f73d0c3664.svg">
+              <img class="user-suppress-mute" data-bind="visible: suppress"
+                  alt="suppressed" src="client/00fd86fe12871b707998bf7214820fdd.svg">
+              <img class="user-self-mute" data-bind="visible: selfMute" 
+                  alt="self mute" src="client/9171288d67adc4805412883901d2f180.svg">
+              <img class="user-server-deaf" data-bind="visible: deaf"
+                  alt="server deaf" src="client/e0c171776518ab302b54ccc71e59a582.svg">
+              <img class="user-self-deaf" data-bind="visible: selfDeaf"
+                  alt="self deaf" src="client/d5ba30b381ebc262ba3871eaed9d7102.svg">
+              <img class="user-authenticated" data-bind="visible: uid"
+                  alt="authenticated" src="client/6d73bb785aa06bf0c436ad6f7cc6262a.svg">
+            </div>
+            <div data-bind="if: comment">
+              <div class="user-comment tooltip" data-bind="html: comment"></div>
+            </div>
+            <!-- ko if: show_avatar() -->
+            <img class="user-avatar" alt="avatar"
+                 data-bind="attr: { src: texture },
+                            css: { 'user-avatar-talk-off': talking() == 'off',
+                                   'user-avatar-talk-on': talking() == 'on',
+                                   'user-avatar-talk-whisper': talking() == 'whisper',
+                                   'user-avatar-talk-shout': talking() == 'shout' }">
+            <!-- /ko -->
+            <!-- ko ifnot: show_avatar() -->
+            <img class="user-talk user-talk-off" data-bind="visible: talking() == 'off'"
+                alt="talk off" src="client/a65db861eecb8dcc62ad70fec489da3f.svg">
+            <img class="user-talk user-talk-on" data-bind="visible: talking() == 'on'"
+                alt="talk on" src="client/32785c1d21b0050be9168487542b8c3d.svg">
+            <img class="user-talk user-talk-whisper" data-bind="visible: talking() == 'whisper'"
+                alt="whisper" src="client/dbd9efebc73f884c5039cc3192a65dd8.svg">
+            <img class="user-talk user-talk-shout" data-bind="visible: talking() == 'shout'"
+                alt="shout" src="client/ec4d8b884ac39ef8494fb4aca6c6069f.svg">
+            <!-- /ko -->
+            <div class="user-name" data-bind="text: name"></div>
+          </div>
+        </div>
+        <!-- /ko -->
+        <!-- ko foreach: channels -->
+        <div class="channel-wrapper">
+          <!-- ko ifnot: users().length || channels().length -->
+          <div class="channel-tree"></div>
+          <!-- /ko -->
+          <div class="branch" data-bind="if: users().length || channels().length">
+            <img class="branch-open" src="client/d57d3d2918d0b72f0c24e9dc162c6c4a.svg"
+                data-bind="click: expanded.bind($data, false), visible: expanded()">
+            <img class="branch-closed" src="client/972a0ac8cf8526580a216210a364cc60.svg"
+                data-bind="click: expanded.bind($data, true), visible: !expanded()">
+          </div>
+          <div class="channel-sub" data-bind="template: {name: 'channel', data: $data}"></div>
+        </div>
+        <!-- /ko -->
+        <!-- /ko -->
+      </script>
+      <div class="channel-root-container" data-bind="if: root, visible: !minimalView()">
+        <div class="channel-root" data-bind="template: {name: 'channel', data: root}"></div>
+      </div>
+      <div class="channel-root-container" data-bind="if: thisUser, visible: minimalView()">
+        <div class="channel-root" data-bind="template: {name: 'channel', data: thisUser().channel}"></div>
+      </div>
+    </div>
+
+
+              <div class="stage-overlay stage-start" id="stage-start">
+                <div class="radio-art" aria-hidden="true">
+                  <span class="radio-ring"></span>
+                  <span class="radio-ring"></span>
+                  <span class="radio-core">
+                    <svg viewBox="0 0 32 32" fill="none">
+                      <path d="M5 12.5h22M8.5 12.5v12h15v-12M12 8.5l4-3 4 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="16" cy="19" r="3.2" stroke="currentColor" stroke-width="1.8"/>
+                    </svg>
+                  </span>
+                  <span class="radio-wave radio-wave-1"></span>
+                  <span class="radio-wave radio-wave-2"></span>
+                </div>
+                <h3>Эфир в один клик</h3>
+                <p>Подключимся к каналу «<span data-channel>Весь_Эфир</span>» как гость и включим только приём.</p>
+                <button class="btn btn-primary btn-lg" id="listen-start" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M7 5.5 18 12 7 18.5v-13Z" fill="currentColor"/>
+                  </svg>
+                  Слушать эфир
+                </button>
+                <small class="overlay-hint" id="start-hint">Мост: <span data-gateway>127.0.0.1:64739</span></small>
+              </div>
+
+              <div class="stage-overlay stage-loading" id="stage-loading" hidden>
+                <div class="loading-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <h3 id="loading-title">Подключаемся к эфиру…</h3>
+                <p id="loading-text">Загружаем браузерный клиент Mumble.</p>
+                <ol class="connect-steps" id="connect-steps">
+                  <li data-step="client"><span></span>Клиент</li>
+                  <li data-step="bridge"><span></span>Мост</li>
+                  <li data-step="channel"><span></span>Канал</li>
+                </ol>
+                <p class="overlay-hint" id="loading-guest">Гость: web01</p>
+              </div>
+
+              <div class="stage-overlay stage-error" id="stage-error" hidden>
+                <div class="error-mark" aria-hidden="true">!</div>
+                <h3 id="error-title">Не удалось войти в эфир</h3>
+                <p id="error-text">Проверьте соединение и попробуйте ещё раз.</p>
+                <div class="error-actions">
+                  <button class="btn btn-primary" id="error-retry" type="button">Повторить</button>
+                  <button class="btn btn-ghost" id="error-settings" type="button">Настроить мост</button>
+                  <a class="btn btn-ghost" id="error-download" href="gateway/MumbleBridge.exe" download>Скачать мост</a>
+                </div>
+                <details class="error-details">
+                  <summary>Что такое мост?</summary>
+                  <p>
+                    Браузер не умеет открывать TCP-соединение к Mumble. Мост
+                    <code>MumbleBridge.exe</code> принимает WebSocket и передаёт байты
+                    на <code>mumble.example.org:64738</code>. Запустите его двойным щелчком —
+                    и нажмите «Повторить».
+                  </p>
+                </details>
+              </div>
+
+              <div class="live-badge" id="live-badge" hidden>
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>В эфире</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="player-controls">
+              <button class="control-btn" id="mute-btn" type="button" aria-label="Выключить звук" title="Выключить звук" aria-pressed="false">
+                <svg class="icon-on" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 9.5h4L13 5.5v13L8 14.5H4v-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <svg class="icon-off" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 9.5h4L13 5.5v13L8 14.5H4v-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="m16 9 5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </button>
+
+              <label class="volume">
+                <span class="sr-only">Громкость эфира</span>
+                <input id="volume-input" type="range" min="0" max="100" step="1" value="100">
+              </label>
+              <span class="volume-value" id="volume-value">100%</span>
+
+              <span class="controls-spacer"></span>
+
+              <span class="listen-only" title="Приложение передаёт тишину вместо микрофона">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 15a3 3 0 0 0 3-3V7a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z" stroke="currentColor" stroke-width="1.7"/>
+                  <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5M9 20.5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                  <path d="m4.5 4.5 15 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+                Только приём
+              </span>
+
+              <button class="btn btn-danger-ghost btn-sm" id="disconnect-btn" type="button" hidden>Отключиться</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="cards" aria-label="Как работает онлайн-эфир">
+        <article class="card">
+          <span class="card-index">01</span>
+          <h3>Браузерный клиент</h3>
+          <p>
+            Внутри приложения — сборка <strong>mumble-web</strong> 0.5.1. Она
+            декодирует Opus и рисует дерево каналов, поэтому отдельная программа
+            не нужна.
+          </p>
+        </article>
+        <article class="card">
+          <span class="card-index">02</span>
+          <h3>Крошечный мост</h3>
+          <p>
+            Браузеры не открывают TCP к Mumble. Мост принимает WebSocket и
+            прозрачно передаёт байты на сервер клуба. Это файл
+            <code>gateway/MumbleBridge.exe</code> — без установки и настроек.
+          </p>
+        </article>
+        <article class="card">
+          <span class="card-index">03</span>
+          <h3>Без веб-сервера</h3>
+          <p>
+            Приложение целиком статическое: откройте <code>index.html</code> или
+            запустите мост — он сам откроет страницу. Никаких баз данных, сборки
+            и фоновых сервисов.
+          </p>
+        </article>
+      </section>
+
+      <section class="broadcast" id="broadcast">
+        <div class="broadcast-copy">
+          <span class="eyebrow eyebrow-dark"><span class="eyebrow-dot" aria-hidden="true"></span> Трансляция</span>
+          <h2>Эфир для всей сети</h2>
+          <p>
+            Включите трансляцию — и звук из канала «<span data-channel>Весь_Эфир</span>»
+            откроется по ссылке для всех: в локальной сети сразу, в интернете —
+            после проброса порта на роутере. Слушателям не нужен Mumble.
+          </p>
+
+          <div class="broadcast-actions">
+            <button class="btn btn-primary" id="broadcast-toggle" type="button" disabled>Включить трансляцию</button>
+            <button class="btn btn-dark-ghost" id="broadcast-copy" type="button" disabled>Скопировать ссылку</button>
+            <a class="btn btn-dark-ghost" id="broadcast-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Открыть страницу эфира</a>
+          </div>
+
+          <label class="check-row check-row-dark">
+            <input id="broadcast-auto" type="checkbox">
+            <span>Начинать трансляцию при подключении к эфиру</span>
+          </label>
+
+          <p class="broadcast-note" id="broadcast-note">
+            Сначала подключитесь к эфиру — кнопка трансляции станет доступна.
+          </p>
+        </div>
+
+        <div class="broadcast-side">
+          <div class="broadcast-head">
+            <span class="broadcast-state" id="broadcast-state" data-tone="idle">Не транслируется</span>
+            <span class="broadcast-count"><b id="broadcast-listeners">0</b> <span id="broadcast-listeners-label">слушателей</span></span>
+          </div>
+
+          <div class="broadcast-link">
+            <span>Ссылка для слушателей</span>
+            <code id="broadcast-url">—</code>
+          </div>
+
+          <dl class="facts broadcast-facts">
+            <div><dt>Формат</dt><dd>PCM · 24 кГц · моно</dd></div>
+            <div><dt>Порт</dt><dd id="broadcast-port">64739</dd></div>
+            <div><dt>Доступ</dt><dd id="broadcast-scope">локальная сеть</dd></div>
+          </dl>
+
+          <button class="text-btn broadcast-public" id="broadcast-public" type="button">Показать внешний адрес</button>
+          <p class="broadcast-hint" id="broadcast-public-url" hidden></p>
+        </div>
+      </section>
+
+      <section class="connection" id="connection">
+        <div class="connection-copy">
+          <span class="eyebrow eyebrow-dark"><span class="eyebrow-dot" aria-hidden="true"></span> Подключение</span>
+          <h2>Данные эфира</h2>
+          <p>
+            Их можно ввести в настольный Mumble или в другой клиент. Для
+            браузерного приложения достаточно кнопки «Слушать эфир».
+          </p>
+
+          <dl class="facts">
+            <div><dt>Сервер</dt><dd id="fact-server">mumble.example.org:64738</dd></div>
+            <div><dt>Канал</dt><dd id="fact-channel">Весь_Эфир</dd></div>
+            <div><dt>Гость</dt><dd id="fact-guest">web01</dd></div>
+            <div><dt>Мост</dt><dd id="fact-gateway">127.0.0.1:64739</dd></div>
+          </dl>
+
+          <div class="connection-actions">
+            <a class="btn btn-dark" id="mumble-link" href="mumble://web01@mumble.example.org:64738/%D0%92%D0%B5%D1%81%D1%8C_%D0%AD%D1%84%D0%B8%D1%80?version=1.2.0">Открыть в Mumble</a>
+            <button class="btn btn-dark-ghost" id="copy-connection" type="button">Скопировать данные</button>
+            <a class="btn btn-dark-ghost" id="download-mumble" href="https://www.mumble.info/downloads/" target="_blank" rel="noopener noreferrer">Скачать Mumble</a>
+          </div>
+        </div>
+
+        <div class="diagnostics">
+          <div class="diagnostics-head">
+            <h3>Диагностика</h3>
+            <button class="text-btn" id="run-diagnostics" type="button">Проверить</button>
+          </div>
+          <pre id="diag-log" aria-live="polite">Нажмите «Проверить», чтобы увидеть состояние моста и клиента.</pre>
+          <div class="diagnostics-foot">
+            <span class="mini-status" id="diag-state" data-tone="idle">Ожидание</span>
+            <button class="text-btn" id="reset-settings" type="button">Сбросить настройки</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark-sm" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M24 5.5 41 14.5v19L24 42.5 7 33.5v-19L24 5.5Z" stroke="currentColor" stroke-width="2.4"/>
+            <path d="M24 13v10.2M17 20.2h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M16.5 30.5c2.2 2.4 4.7 3.6 7.5 3.6s5.3-1.2 7.5-3.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>Дивизион 63 · Самара</span>
+      </div>
+      <p>Клиент: mumble-web 0.5.1 (ISC). Сервер: mumble.example.org.</p>
+      <p class="footer-credit">Радиоклуб «Дивизион 63»</p>
+    </footer>
+  </div>
+
+  <dialog class="sheet" id="settings-dialog">
+    <form method="dialog" id="settings-form">
+      <div class="sheet-head">
+        <div>
+          <span class="player-kicker">Подключение</span>
+          <h2>Настройки эфира</h2>
+        </div>
+        <button class="icon-btn" id="settings-close" type="button" value="cancel" aria-label="Закрыть настройки">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <label class="field">
+        <span>Адрес WebSocket-моста</span>
+        <input id="gateway-input" type="text" spellcheck="false" autocomplete="off" placeholder="ws://127.0.0.1:64739">
+        <small>
+          Полный адрес: <code>ws://127.0.0.1:64739</code> для локального моста или
+          <code>wss://host:443</code> для опубликованного. Можно указать путь.
+        </small>
+      </label>
+
+      <div class="preset-row">
+        <button class="chip-btn" type="button" data-gateway-preset="local">Локальный мост</button>
+        <button class="chip-btn" type="button" data-gateway-preset="public">Публичный</button>
+        <button class="chip-btn" type="button" id="settings-test">Проверить</button>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Имя в эфире</span>
+          <input id="guest-input" type="text" spellcheck="false" autocomplete="off" maxlength="24">
+          <small>Гость по умолчанию: <code>webNN</code>. Имя можно изменить.</small>
+        </label>
+        <label class="field">
+          <span>Канал</span>
+          <input id="channel-input" type="text" spellcheck="false" autocomplete="off" maxlength="40">
+          <small>По умолчанию «Весь_Эфир».</small>
+        </label>
+      </div>
+
+      <label class="check-row">
+        <input id="new-guest-input" type="checkbox" checked>
+        <span>Новый гость при каждом подключении</span>
+      </label>
+
+      <div class="sheet-actions">
+        <button class="btn btn-ghost" type="button" id="settings-cancel">Отмена</button>
+        <button class="btn btn-primary" type="submit" id="settings-save">Сохранить</button>
+      </div>
+
+      <p class="sheet-note">
+        Настройки хранятся только в этом браузере. Мост не получает пароли и не
+        хранит переписку — он просто перекладывает байты в TLS-сокет Mumble.
+      </p>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="client/index.js?v=20261124"></script>
+  <script src="js/app.js?v=20261205-1"></script>
+</body>
+</html>

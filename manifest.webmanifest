@@ -1,0 +1,28 @@
+{
+  "name": "Дивизион 63 · Mumble",
+  "short_name": "Mumble 63",
+  "description": "Онлайн-эфир радиоклуба «Дивизион 63» в браузере: канал «Весь_Эфир», только приём.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071820",
+  "theme_color": "#071820",
+  "categories": ["music", "social", "utilities"],
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+/* Оформление встроенного клиента mumble-web внутри тёмной сцены приложения. */
+
+#container {
+  position: absolute !important;
+  inset: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #d9ecf2 !important;
+  font-family: "Manrope", "Segoe UI", system-ui, sans-serif !important;
+}
+
+/* В приложении-плеере не нужны служебные панели и диалоги Mumble. */
+#container .toolbar,
+#container .chat,
+#container .join-dialog,
+#container .connect-dialog,
+#container .connection-info-dialog,
+#container .settings-dialog,
+#container .comment-dialog,
+#container .context-menu,
+#container .avatar-view,
+.loading-container {
+  display: none !important;
+}
+
+#container .channel-root-container {
+  position: absolute !important;
+  inset: 0 !important;
+  float: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, .2) transparent;
+}
+
+#container .channel-root {
+  padding: 14px 14px 22px !important;
+}
+
+#container .channel-root-container::-webkit-scrollbar {
+  width: 10px;
+}
+
+#container .channel-root-container::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .22);
+  background-clip: content-box;
+}
+
+#container .channel-root-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#container .channel-wrapper,
+#container .user-wrapper {
+  position: relative;
+}
+
+#container .branch {
+  float: left;
+  padding: 7px 0 0 !important;
+  background: transparent !important;
+}
+
+#container .branch img {
+  width: 14px !important;
+  height: 14px !important;
+  opacity: .55;
+  filter: invert(1) brightness(1.6);
+  transition: opacity .15s;
+}
+
+#container .branch img:hover {
+  opacity: 1;
+}
+
+#container .channel-tree,
+#container .user-wrapper {
+  margin-left: 10px !important;
+}
+
+#container .channel-tree,
+#container .user-tree {
+  float: left;
+}
+
+#container .channel-tree::before,
+#container .user-tree::before {
+  width: 10px !important;
+  height: 15px !important;
+  border-left: 1px solid rgba(255, 255, 255, .14) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, .14) !important;
+}
+
+#container .channel-wrapper:nth-last-child(n + 2) > .channel-tree::after,
+#container .user-wrapper:nth-last-child(n + 2) .user-tree::after {
+  width: 0 !important;
+  height: 15px !important;
+  border-left: 1px solid rgba(255, 255, 255, .14) !important;
+}
+
+#container .channel-sub {
+  margin-left: 10px !important;
+  padding-left: 10px !important;
+  border-left: 1px solid transparent !important;
+}
+
+#container .channel-wrapper:nth-last-child(n + 2) > .branch:not(:empty) + .channel-sub {
+  border-left-color: rgba(255, 255, 255, .1) !important;
+}
+
+#container .channel,
+#container .user {
+  min-height: 30px !important;
+  height: auto !important;
+  line-height: 1.35 !important;
+  margin: 1px 0 !important;
+  padding: 6px 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px !important;
+  transition: background-color .15s, border-color .15s;
+}
+
+#container .channel:hover,
+#container .user:hover {
+  background: rgba(87, 230, 193, .08) !important;
+}
+
+#container .selected,
+#container .channel.selected,
+#container .user.selected {
+  border-color: rgba(87, 230, 193, .34) !important;
+  background: rgba(87, 230, 193, .13) !important;
+}
+
+#container .currentChannel {
+  background: rgba(87, 230, 193, .1) !important;
+}
+
+#container .currentChannel .channel-name {
+  color: #9bfce3 !important;
+}
+
+#container .channel-name,
+#container .user-name {
+  display: inline !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: .01em;
+  color: #d9ecf2 !important;
+}
+
+#container .user-name {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #a9c3cf !important;
+}
+
+#container .thisClient .user-name,
+#container .thisClient .channel-name {
+  color: #9bfce3 !important;
+  font-weight: 700 !important;
+}
+
+#container .channel img,
+#container .user img {
+  width: auto !important;
+  height: 15px !important;
+  vertical-align: -2px;
+}
+
+#container .channel-icon,
+#container .channel-icon-active,
+#container .channel-icon-linked {
+  opacity: .8;
+}
+
+#container .channel-status,
+#container .user-status {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 1px;
+}
+
+#container .channel-status img,
+#container .user-status img {
+  width: 14px !important;
+  height: 14px !important;
+  margin-top: 0 !important;
+  opacity: .75;
+}
+
+#container .channel-description {
+  opacity: .5;
+}
+
+#container .tooltip {
+  z-index: 100;
+  max-width: 260px;
+  margin-top: 22px;
+  margin-left: 24px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 9px;
+  background: #0c2531;
+  color: #d9ecf2;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+}
+
+#container .user-avatar-talk-on {
+  filter: drop-shadow(0 0 3px #57e6c1) drop-shadow(0 0 3px #57e6c1);
+}
+
+#container .user-talk-on {
+  filter: drop-shadow(0 0 2px rgba(87, 230, 193, .8));
+}
